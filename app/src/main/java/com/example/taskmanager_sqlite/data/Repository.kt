@@ -11,16 +11,18 @@ class Repository(
     val userName: Flow<String> = settings.userName
     val onlyNotCompleted: Flow<Boolean> = settings.onlyNotCompleted
     val totalNotComplete: Flow<Int> = dao.countNotComplete()
+    val categories: Flow<List<Category>> = dao.getAllCategories()
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val task: Flow<List<Task>> = settings.onlyNotCompleted.flatMapLatest { onlyNotCompleted ->
+    val task: Flow<List<TaskWithDetails>> = settings.onlyNotCompleted.flatMapLatest { onlyNotCompleted ->
         if (onlyNotCompleted) {
-            dao.showNotComplete()
+            dao.showNotCompleteWithDetails()
         } else {
-            dao.showAll()
+            dao.showAllWithDetails()
         }
     }
 
-    suspend fun add(name: String, description: String) {
+    suspend fun add(name: String, description: String, categoryId: Long? = null) {
         dao.insert(Task(name = name, description = description))
     }
 
@@ -34,6 +36,26 @@ class Repository(
 
     suspend fun changeToCompleted(task: Task) {
         dao.update(task.copy(completed = !task.completed))
+    }
+
+    suspend fun addCategory(name: String) {
+        dao.insertCategory(Category(name = name.trim()))
+    }
+
+    suspend fun deleteCategory(category: Category) {
+        dao.deleteCategory(category)
+    }
+
+    suspend fun addSubtask(taskId: Long, title: String) {
+        dao.insertSubtask(Subtask(taskId = taskId, title = title.trim()))
+    }
+
+    suspend fun toggleSubtask(subtask: Subtask) {
+        dao.updateSubstak(subtask.copy(completed = !subtask.completed))
+    }
+
+    suspend fun deleteSubtask(subtask: Subtask) {
+        dao.deleteSubtask(subtask)
     }
 
     suspend fun saveUserName(name: String) {

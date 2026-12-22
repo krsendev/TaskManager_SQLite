@@ -3,7 +3,9 @@ package com.example.taskmanager_sqlite.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.taskmanager_sqlite.data.Category
 import com.example.taskmanager_sqlite.data.TMDatabase
+import com.example.taskmanager_sqlite.data.TaskWithDetails
 import com.example.taskmanager_sqlite.data.Repository
 import com.example.taskmanager_sqlite.data.DataStoreSettings
 import com.example.taskmanager_sqlite.data.Task
@@ -28,17 +30,19 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             combine(
                 repository.task,
+                repository.categories,
                 repository.userName,
                 repository.onlyNotCompleted,
                 repository.totalNotComplete
-            ) { list, name, onlyNotCompleted, total ->
-                Data(list, name, onlyNotCompleted, total)
+            ) { list, categories, name, onlyNotCompleted, total ->
+                Data(list, categories, name, onlyNotCompleted, total)
             }.collect { data ->
                 _uiState.update { state ->
                     val inputUserName = if (isInputNamePrepared) state.inputUserName else data.name
-                    isInputNamePrepared = false
+                    isInputNamePrepared = true
                     state.copy(
                         list = data.list,
+                        categories = data.categories,
                         savedUserName = data.name,
                         inputUserName = inputUserName,
                         onlyNotCompleted = data.onlyNotCompleted,
@@ -58,6 +62,58 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             is Event.ContentChanged -> {
                 _uiState.update { it.copy(inputContent = event.value) }
             }
+            is Event.CategoryNameChanged -> {
+                _uiState.update { it.copy(inputCategoryName = event.value) }
+            }
+            is Event.CategorySelected -> {
+                _uiState.update { it.copy(selectedCategoryId = event.categoryId) }
+            }
+            is Event.AddCategory -> {
+                val categoryName = _uiState.value.inputCategoryName.trim()
+                if (categoryName.isBlank()) {
+                    _uiState.update { it.copy(message = "Nama kategori tidak boleh kosong") }
+                    return
+                }
+                viewModelScope.launch {
+                    repository.addCategory(categoryName)
+                    _uiState.update {
+                        it.copy(
+                            inputCategoryName = "",
+                            message = "Kategori ditambahkan"
+                        )
+                    }
+                }
+            }
+            is Event.DeleteCategory -> {
+                viewModelScope.launch {
+                    repository.deleteCategory(event.category)
+                    _uiState.update { state ->
+                        state.copy(
+                            selectedCategoryId = if (state.selectedCategoryId == event.category.id) null else state.selectedCategoryId,
+                            message = "Kategori dihapus"
+                        )
+                    }
+                }
+            }
+            is Event.AddSubtask -> {
+                if (event.title.isBlank()) {
+                    _uiState.update { it.copy(message = "Subtugas tidak boleh kosng") }
+                    return
+                }
+                viewModelScope.launch {
+                    repository.addSubtask(event.taskId, event.title)
+                }
+            }
+            is Event.ToggleSubtask -> {
+                viewModelScope.launch {
+                    repository.toggleSubtask(event.subtask)
+                }
+            }
+            is Event.DeleteSubtask -> {
+                viewModelScope.launch {
+                    repository.deleteSubtask(event.subtask)
+                }
+            }
             is Event.Save -> {
                 val currentState = _uiState.value
                 if (currentState.inputTaskName.isBlank()) {
@@ -70,7 +126,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         repository.change(
                             edited.copy(
                                 name = currentState.inputTaskName,
-                                description = currentState.inputContent
+                                description = currentState.inputContent,
+                                categoryId = currentState.selectedCategoryId
                             )
                         )
                         _uiState.update {
@@ -78,15 +135,21 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                                 editedTask = null,
                                 inputTaskName = "",
                                 inputContent = "",
+                                selectedCategoryId = null,
                                 message = "Tugas diperbarui"
                             )
                         }
                     } else {
-                        repository.add(currentState.inputTaskName, currentState.inputContent)
+                        repository.add(
+                            name = currentState.inputTaskName,
+                            description = currentState.inputContent,
+                            categoryId = currentState.selectedCategoryId
+                        )
                         _uiState.update {
                             it.copy(
                                 inputTaskName = "",
                                 inputContent = "",
+                                selectedCategoryId = null,
                                 message = "Tugas ditambahkan"
                             )
                         }
@@ -109,7 +172,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         editedTask = event.task,
                         inputTaskName = event.task.name,
-                        inputContent = event.task.description
+                        inputContent = event.task.description,
+                        selectedCategoryId = event.task.categoryId
                     )
                 }
             }
@@ -118,7 +182,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         editedTask = null,
                         inputTaskName = "",
-                        inputContent = ""
+                        inputContent = "",
+                        selectedCategoryId = null
                     )
                 }
             }
@@ -141,7 +206,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private data class Data(
-        val list: List<Task>,
+        val list: List<TaskWithDetails>,
+        val categories: List<Category>,
         val name: String,
         val onlyNotCompleted: Boolean,
         val total: Int

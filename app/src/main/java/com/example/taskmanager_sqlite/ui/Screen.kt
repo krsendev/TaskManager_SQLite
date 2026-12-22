@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +31,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.taskmanager_sqlite.data.Task
 import com.example.taskmanager_sqlite.ui.theme.TaskManagerSQLiteTheme
+import com.example.taskmanager_sqlite.data.Category
+import com.example.taskmanager_sqlite.data.Subtask
+import com.example.taskmanager_sqlite.data.TaskWithDetails
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -174,9 +176,9 @@ private fun TaskList(
             if (state.onlyNotCompleted) "Semua tugas sudah selesai."
             else "Belum ada tugas yang dibuat."
         )
-        else -> state.list.forEach { task ->
+        else -> state.list.forEach { item ->
             TaskCard(
-                task = task,
+                item = item,
                 onEvent = onEvent
             )
         }
@@ -185,9 +187,10 @@ private fun TaskList(
 
 @Composable
 private fun TaskCard(
-    task: Task,
+    item: TaskWithDetails,
     onEvent: (Event) -> Unit
 ) {
+    val task = item.task
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -203,6 +206,13 @@ private fun TaskCard(
                     fontWeight = FontWeight.SemiBold,
                     textDecoration = if (task.completed) TextDecoration.LineThrough else null
                 )
+                item.category?.let {
+                    Text(
+                        "Kategori: ${it.name}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Text(
                     task.description.ifBlank { "-" },
                     style = MaterialTheme.typography.bodyMedium
@@ -241,8 +251,23 @@ private fun TaskContentPreview() {
                 inputUserName = "Krisna",
                 totalNotCompleted = 1,
                 list = listOf(
-                    Task(1, "Membuat Jurnal SINTA 5", "Tugas mata kuliah metode penelitian", false, 1_764_000_000_000),
-                    Task(2, "Membuat Jurnal SINTA 5", "Tugas mata kuliah metode penelitian", false, 1_764_000_000_000),
+                    TaskWithDetails(
+                        task = Task(
+                            1,
+                            1,
+                            "Membuat Jurnal SINTA 5",
+                            "Tugas Mata Kuliah METOPEN",
+                            false,
+                            1_764_000_000_000
+                            ),
+                        category = Category(1,"Kuliah"),
+                        subtask = listOf(Subtask(
+                            1,
+                            1,
+                            "Cari referensi",
+                            false
+                        ))
+                    )
                 )
             ),
             onEvent = {}

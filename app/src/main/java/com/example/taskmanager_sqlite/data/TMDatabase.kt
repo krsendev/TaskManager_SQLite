@@ -6,8 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [Task::class],
-    version = 1,
+    entities = [Task::class, Category::class, Subtask::class],
+    version = 2,
     exportSchema = false
 )
 abstract class TMDatabase : RoomDatabase() {
