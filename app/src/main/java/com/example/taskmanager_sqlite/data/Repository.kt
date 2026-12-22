@@ -23,7 +23,7 @@ class Repository(
     }
 
     suspend fun add(name: String, description: String, categoryId: Long? = null) {
-        dao.insert(Task(name = name, description = description))
+        dao.insert(Task(name = name, description = description, categoryId = categoryId))
     }
 
     suspend fun change(task: Task) {
@@ -51,7 +51,7 @@ class Repository(
     }
 
     suspend fun toggleSubtask(subtask: Subtask) {
-        dao.updateSubstak(subtask.copy(completed = !subtask.completed))
+        dao.updateSubtask(subtask.copy(completed = !subtask.completed))
     }
 
     suspend fun deleteSubtask(subtask: Subtask) {

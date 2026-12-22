@@ -1,5 +1,6 @@
 package com.example.taskmanager_sqlite.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -21,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +71,7 @@ fun Content(
         )
 
         SettingCard(state = state, onEvent = onEvent)
+        CategoryCard(state = state, onEvent = onEvent)
         TaskForm(state = state, onEvent = onEvent)
 
         state.message?.let { pesan ->
@@ -126,6 +132,67 @@ private fun SettingCard(
 }
 
 @Composable
+private fun CategoryCard(
+    state: UIState,
+    onEvent: (Event) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Kategori", fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = state.inputCategoryName,
+                    onValueChange = { onEvent(Event.CategoryNameChanged(it)) },
+                    label = { Text("Nama Kategori") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+                Button(onClick = { onEvent(Event.AddCategory) }) {
+                    Text("Tambah")
+                }
+            }
+            if (state.categories.isEmpty()) {
+                Text(
+                    "Belum ada kategori.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    state.categories.forEach { category ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = state.selectedCategoryId == category.id,
+                                onClick = {
+                                    val next = if (state.selectedCategoryId == category.id) null else category.id
+                                    onEvent(Event.CategorySelected(next))
+                                },
+                                label = { Text(category.name) }
+                            )
+                            TextButton(onClick = { onEvent(Event.DeleteCategory(category)) }) {
+                                Text("x")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TaskForm(
     state: UIState,
     onEvent: (Event) -> Unit
@@ -149,6 +216,27 @@ private fun TaskForm(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
+        if (state.categories.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = state.selectedCategoryId == null,
+                    onClick = { onEvent(Event.CategorySelected(null)) },
+                    label = { Text("Tanpa Kategori") }
+                )
+                state.categories.forEach { category ->
+                    FilterChip(
+                        selected = state.selectedCategoryId == category.id,
+                        onClick = { onEvent(Event.CategorySelected(category.id)) },
+                        label = { Text(category.name) }
+                    )
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { onEvent(Event.Save) },
@@ -191,44 +279,99 @@ private fun TaskCard(
     onEvent: (Event) -> Unit
 ) {
     val task = item.task
+    var subtaskInput by remember(task.id) { mutableStateOf("") }
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
+        Column(
             modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ){
-            Checkbox(
-                checked = task.completed,
-                onCheckedChange = { onEvent(Event.Completed(task)) }
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    task.name,
-                    fontWeight = FontWeight.SemiBold,
-                    textDecoration = if (task.completed) TextDecoration.LineThrough else null
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = task.completed,
+                    onCheckedChange = { onEvent(Event.Completed(task)) }
                 )
-                item.category?.let {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Kategori: ${it.name}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        task.name,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (task.completed) TextDecoration.LineThrough else null
                     )
+                    item.category?.let {
+                        Text(
+                            "Kategori: ${it.name}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Text(
+                        task.description.ifBlank { "-" },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        timeFormat(task.createdAt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row {
+                        TextButton(onClick = { onEvent(Event.StartEdit(task)) }) {
+                            Text("Edit")
+                        }
+                        TextButton(onClick = { onEvent(Event.Delete(task.id)) }) {
+                            Text("Hapus")
+                        }
+                    }
                 }
+            }
+            if (item.subtask.isNotEmpty()) {
+                HorizontalDivider()
                 Text(
-                    task.description.ifBlank { "-" },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    timeFormat(task.createdAt),
-                    style = MaterialTheme.typography.bodySmall,
+                    "Subtugas",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row {
-                    TextButton(onClick = { onEvent(Event.StartEdit(task)) }) {
-                        Text("Edit")
+                item.subtask.forEach { sub ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = sub.completed,
+                            onCheckedChange = { onEvent(Event.ToggleSubtask(sub)) }
+                        )
+                        Text(
+                            sub.title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            textDecoration = if (sub.completed) TextDecoration.LineThrough else null
+                        )
+                        TextButton(onClick = { onEvent(Event.DeleteSubtask(sub)) }) {
+                            Text("Hapus")
+                        }
                     }
-                    TextButton(onClick = { onEvent(Event.Delete(task.id)) }) {
-                        Text("Hapus")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = subtaskInput,
+                    onValueChange = { subtaskInput = it },
+                    label = { Text("Subtugas baru") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        val trimmed = subtaskInput.trim()
+                        onEvent(Event.AddSubtask(task.id, trimmed))
+                        if (trimmed.isNotBlank()) {
+                            subtaskInput = ""
+                        }
                     }
+                ) {
+                    Text("+")
                 }
             }
         }
@@ -250,6 +393,7 @@ private fun TaskContentPreview() {
                 savedUserName = "Krisna",
                 inputUserName = "Krisna",
                 totalNotCompleted = 1,
+                categories = listOf(Category(1, "Kuliah"), Category(2, "Pribadi")),
                 list = listOf(
                     TaskWithDetails(
                         task = Task(

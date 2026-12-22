@@ -16,7 +16,7 @@ data class UIState(
     val editedTask: Task? = null,
     val inputUserName: String = "",
     val savedUserName: String = "",
-    val onlyNotCompleted: Boolean = false,
+    val onlyNotCompleted: Boolean = true,
     val totalNotCompleted: Int = 0
 ) {
     val Editing: Boolean get() = editedTask != null

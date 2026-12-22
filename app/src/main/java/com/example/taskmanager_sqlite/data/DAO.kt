@@ -48,7 +48,7 @@ interface DAO {
     suspend fun insertSubtask(subtask: Subtask)
 
     @Update
-    suspend fun updateSubstak(subtask: Subtask)
+    suspend fun updateSubtask(subtask: Subtask)
 
     @Delete
     suspend fun deleteSubtask(subtask: Subtask)

@@ -5,7 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
-    tableName = "Category",
+    tableName = "category",
     indices = [Index(value = ["name"], unique = true)]
 )
 data class Category(

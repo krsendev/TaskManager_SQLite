@@ -23,7 +23,10 @@ abstract class TMDatabase : RoomDatabase() {
                     context.applicationContext,
                     TMDatabase::class.java,
                     "task_manager.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

@@ -97,7 +97,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             }
             is Event.AddSubtask -> {
                 if (event.title.isBlank()) {
-                    _uiState.update { it.copy(message = "Subtugas tidak boleh kosng") }
+                    _uiState.update { it.copy(message = "Subtugas tidak boleh kosong") }
                     return
                 }
                 viewModelScope.launch {
